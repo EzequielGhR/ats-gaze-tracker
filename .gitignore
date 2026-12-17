@@ -1,0 +1,5 @@
+# transient fix patches, see AGENTS.md §4
+patches/
+
+# fetched .onnx models (scripts/fetch_models.sh), see PLAN.md §2
+models/
