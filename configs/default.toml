@@ -1,0 +1,32 @@
+# ats-gaze-tracker configuration.
+#
+# No silent defaults (PLAN.md §1): the loader errors on any missing key here,
+# so every tunable lives in this file. Keep keys in sync with internal/config.
+
+[capture]
+device = "/dev/video0"
+width = 1280
+height = 720
+fps = 30
+
+# Bounded channel capacities between pipeline stages (PLAN.md §4).
+# Senders never block; on full, the oldest item is dropped.
+[pipeline]
+capture_to_inference = 2
+inference_to_pose = 1
+pose_to_output = 1
+
+# End-to-end latency target to measure against (PLAN.md §6 risk 6).
+# Proposal from PLAN.md §5 M3: < 50 ms @ 30 fps — confirm in M1/M3.
+[latency]
+budget_ms = 50.0
+
+# Per-axis sign inversions (PLAN.md §3): config, never hardcoded.
+# Sign conventions per axis are verified empirically in M1.
+[axes]
+invert_x = false
+invert_y = false
+invert_z = false
+invert_yaw = false
+invert_pitch = false
+invert_roll = false
