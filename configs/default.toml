@@ -21,6 +21,12 @@ pose_to_output = 1
 [latency]
 budget_ms = 50.0
 
+# Where TrackIR-style UDP datagrams are sent (PLAN.md §3). OpenTrack's
+# default UDP input port is 4242; use 127.0.0.1 when OpenTrack runs locally.
+[output]
+host = "127.0.0.1"
+port = 4242
+
 # Per-axis sign inversions (PLAN.md §3): config, never hardcoded.
 # Sign conventions per axis are verified empirically in M1.
 [axes]
