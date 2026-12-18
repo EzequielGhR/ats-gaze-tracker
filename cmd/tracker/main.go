@@ -2,9 +2,8 @@
 // §2). It owns CLI flags, config loading, logging setup and signal handling;
 // all pipeline behaviour lives behind the internal/* seams.
 //
-// M0 wires the mock capture/inference/pose stages and a logging sink so the
-// pipeline shape, stage timing and drop counting can be exercised without
-// hardware. Real V4L2 capture and ONNX inference replace the mocks in M2.
+// M1 wires the real TrackIR UDP output stage; capture/inference/pose remain
+// mocks until M2.
 package main
 
 import (
@@ -17,6 +16,7 @@ import (
 	"syscall"
 
 	"github.com/EzequielGhR/ats-gaze-tracker/internal/config"
+	"github.com/EzequielGhR/ats-gaze-tracker/internal/output"
 	"github.com/EzequielGhR/ats-gaze-tracker/internal/pipeline"
 )
 
@@ -49,8 +49,9 @@ func main() {
 		"device", *cfg.Capture.Device,
 		"resolution", fmt.Sprintf("%dx%d", *cfg.Capture.Width, *cfg.Capture.Height),
 		"fps", *cfg.Capture.FPS,
+		"output_addr", fmt.Sprintf("%s:%d", *cfg.Output.Host, *cfg.Output.Port),
 		"latency_budget_ms", *cfg.Latency.BudgetMS)
-	logger.Warn("M0 skeleton: capture/inference/pose are mocks; output only logs poses (real capture + ONNX land in M2)")
+	logger.Warn("M1: capture/inference/pose are mocks; output sends real TrackIR UDP poses (real capture + ONNX land in M2)")
 
 	// Signal handling lives here and only here (PLAN.md §4).
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -58,12 +59,27 @@ func main() {
 
 	src := pipeline.NewMockFrameSource(*cfg.Capture.Width, *cfg.Capture.Height, *cfg.Capture.FPS, 0)
 	defer src.Close()
-	sink := pipeline.NewLoggingSink(logger)
+	// Axis inversions are config, never hardcoded (PLAN.md §3); the rad→deg
+	// wire conversion itself lives behind output.PoseSink.
+	inv := output.AxisInversion{
+		X:     *cfg.Axes.InvertX,
+		Y:     *cfg.Axes.InvertY,
+		Z:     *cfg.Axes.InvertZ,
+		Yaw:   *cfg.Axes.InvertYaw,
+		Pitch: *cfg.Axes.InvertPitch,
+		Roll:  *cfg.Axes.InvertRoll,
+	}
+	sender, err := output.NewTrackIRSender(*cfg.Output.Host, *cfg.Output.Port, inv)
+	if err != nil {
+		logger.Error("output setup failed", "err", err)
+		os.Exit(1)
+	}
+	defer sender.Close()
 
 	p := pipeline.New(logger, cfg, src,
 		pipeline.NewMockLandmarkDetector(478),
 		pipeline.MockHeadPoseEstimator{},
-		sink)
+		sender)
 
 	if err := p.Run(ctx); err != nil {
 		logger.Error("pipeline failed", "err", err)
@@ -72,7 +88,7 @@ func main() {
 
 	drops := p.Drops()
 	logger.Info("shutdown complete",
-		"poses_sent", sink.Sent(),
+		"poses_sent", sender.Sent(),
 		"drops_capture", drops[0],
 		"drops_inference", drops[1],
 		"drops_pose", drops[2],
