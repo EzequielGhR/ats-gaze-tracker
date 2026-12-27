@@ -24,6 +24,10 @@ pose_to_output = 1
 [latency]
 budget_ms = 50.0
 
+[output]
+host = "127.0.0.1"
+port = 4242
+
 [axes]
 invert_x = false
 invert_y = false
@@ -59,6 +63,9 @@ func TestLoadValid(t *testing.T) {
 	if *cfg.Latency.BudgetMS != 50.0 {
 		t.Errorf("budget_ms = %v", *cfg.Latency.BudgetMS)
 	}
+	if *cfg.Output.Host != "127.0.0.1" || *cfg.Output.Port != 4242 {
+		t.Errorf("output host/port = %q/%d", *cfg.Output.Host, *cfg.Output.Port)
+	}
 	// Present-but-zero values (false) must pass, not be rejected as missing.
 	for name, v := range map[string]*bool{
 		"invert_x":     cfg.Axes.InvertX,
@@ -88,6 +95,8 @@ func TestLoadMissingRequiredKey(t *testing.T) {
 		`inference_to_pose = 1`,
 		`pose_to_output = 1`,
 		`budget_ms = 50.0`,
+		`host = "127.0.0.1"`,
+		`port = 4242`,
 		`invert_x = false`,
 		`invert_y = false`,
 		`invert_z = false`,
@@ -104,6 +113,8 @@ func TestLoadMissingRequiredKey(t *testing.T) {
 		"pipeline.inference_to_pose",
 		"pipeline.pose_to_output",
 		"latency.budget_ms",
+		"output.host",
+		"output.port",
 		"axes.invert_x",
 		"axes.invert_y",
 		"axes.invert_z",
@@ -156,6 +167,9 @@ func TestLoadRejectsInvalidValues(t *testing.T) {
 		{`pose_to_output = 1`, `pose_to_output = 0`},
 		{`budget_ms = 50.0`, `budget_ms = 0.0`},
 		{`device = "/dev/video0"`, `device = ""`},
+		{`host = "127.0.0.1"`, `host = ""`},
+		{`port = 4242`, `port = 0`},
+		{`port = 4242`, `port = 65536`},
 	} {
 		mutated := strings.Replace(content, bad[0], bad[1], 1)
 		if _, err := config.Load(writeConfig(t, mutated)); err == nil {

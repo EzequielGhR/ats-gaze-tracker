@@ -22,6 +22,7 @@ type Config struct {
 	Capture  CaptureConfig  `toml:"capture"`
 	Pipeline PipelineConfig `toml:"pipeline"`
 	Latency  LatencyConfig  `toml:"latency"`
+	Output   OutputConfig   `toml:"output"`
 	Axes     AxesConfig     `toml:"axes"`
 }
 
@@ -44,6 +45,13 @@ type PipelineConfig struct {
 // LatencyConfig holds the end-to-end latency budget (PLAN.md §6 risk 6).
 type LatencyConfig struct {
 	BudgetMS *float64 `toml:"budget_ms"`
+}
+
+// OutputConfig describes where poses are sent (PLAN.md §3: OpenTrack listens
+// for TrackIR-style UDP datagrams; port 4242 is OpenTrack's default).
+type OutputConfig struct {
+	Host *string `toml:"host"`
+	Port *int    `toml:"port"`
 }
 
 // AxesConfig holds per-axis sign inversion flags (PLAN.md §3). Inversions are
@@ -135,6 +143,8 @@ func (c *Config) sanity() error {
 	check("pipeline.inference_to_pose must be >= 1", *c.Pipeline.InferenceToPose >= 1)
 	check("pipeline.pose_to_output must be >= 1", *c.Pipeline.PoseToOutput >= 1)
 	check("latency.budget_ms must be > 0", *c.Latency.BudgetMS > 0)
+	check("output.host must be non-empty", *c.Output.Host != "")
+	check("output.port must be in 1..65535", *c.Output.Port >= 1 && *c.Output.Port <= 65535)
 	if len(problems) > 0 {
 		return fmt.Errorf("config: invalid value(s): %s", strings.Join(problems, ", "))
 	}

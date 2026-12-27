@@ -23,6 +23,7 @@ func loadTestConfig(t *testing.T, fps, framesCap, pointsCap, posesCap int) *conf
 		"inference_to_pose = " + strconv.Itoa(pointsCap) + "\n" +
 		"pose_to_output = " + strconv.Itoa(posesCap) + "\n\n" +
 		"[latency]\nbudget_ms = 50\n\n" +
+		"[output]\nhost = \"127.0.0.1\"\nport = 4242\n\n" +
 		"[axes]\ninvert_x = false\ninvert_y = false\ninvert_z = false\n" +
 		"invert_yaw = false\ninvert_pitch = false\ninvert_roll = false\n"
 	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
